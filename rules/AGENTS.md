@@ -30,7 +30,7 @@ outputs/             # AI 辅助开发输出文件（分析报告、优化方案
 
 ---
 
-## 项目 Skill 参考（**重要：必须遵循**）
+## 项目 Skill 参考
 
 本项目依赖以下 Skills 开发，触发关键词匹配会自动调用，也可使用 `/skill-name` 手动调用。
 
@@ -52,7 +52,7 @@ outputs/             # AI 辅助开发输出文件（分析报告、优化方案
 
 | 文件 | 说明 | 触发条件 |
 | --- | --- | --- |
-| plsql.md | SQL 开发规范（编码、命名、Oracle 语法） | **执行规划时 + 处理 .sql 文件时** |
+| plsql.md | SQL 开发规范（编码、命名、Oracle 语法） | 始终加载 |
 | output.md | AI 输出物管理规范 | 始终加载 |
 | reference.md | 参考资料索引（字典、接口文档、数据库连接） | 始终加载 |
 
@@ -60,10 +60,10 @@ outputs/             # AI 辅助开发输出文件（分析报告、优化方案
 
 ## Oracle Skills 参考库
 
-Oracle 官方 Skills 仓库的 `db` 域提供模式级数据库开发最佳实践，已安装至本项目：`.agents/skills/db/`
+Oracle 官方 Skills 仓库的 `db` 域（21 个子目录、190+ 文件）提供模式级数据库开发最佳实践，已安装至本项目：`.agents/skills/db/`
 
 > **【兼容性约束】** Skills 基于 Oracle 19c 基线，本项目使用 11g。
-> - `db/agent/`（8 文件）：**全部 11g 完全兼容**，可直接使用
+> - `db/agent/`（8 文件）：**大部分兼容**，需过滤 12c+ 特性（如 `FETCH FIRST N ROWS ONLY`、`GENERATED ALWAYS AS IDENTITY`、Unified Auditing 相关查询）
 > - `db/plsql/`（10 文件）：**大部分兼容**，需过滤 12c+ 特性（`ACCESSIBLE BY`、`UTL_CALL_STACK`、`FETCH FIRST N ROWS ONLY`、`GENERATED ALWAYS AS IDENTITY`、JSON 原生类型、`PRAGMA UDF`、`DBMS_SQL.RETURN_RESULT`、Unified Auditing）
 > - 11g 完全可用特性：MERGE、BULK COLLECT+LIMIT、FORALL+SAVE EXCEPTIONS、NOCOPY、RESULT_CACHE、DBMS_ASSERT、FORMAT_ERROR_BACKTRACE、PRAGMA AUTONOMOUS_TRANSACTION 等
 
@@ -72,14 +72,14 @@ Oracle 官方 Skills 仓库的 `db` 域提供模式级数据库开发最佳实�
 | 场景 | 引用文件 | 核心内容 |
 | --- | --- | --- |
 | 编写异常处理 | `.agents/skills/db/plsql/plsql-error-handling.md` | 异常层级、自主事务日志、双捕获模式、共享异常包 |
-| 优化大数据量处理 | `.agents/skills/db/plsql/plsql-performance.md` | BULK COLLECT+LIMIT（100-500/批）、FORALL+SAVE EXCEPTIONS、NOCOPY、RESULT_CACHE |
+| 优化大数据量处理 | `.agents/skills/db/plsql/plsql-performance.md` | BULK COLLECT+LIMIT（100-1000/批）、FORALL+SAVE EXCEPTIONS、NOCOPY、RESULT_CACHE |
 | 调试存储过程 | `.agents/skills/db/plsql/plsql-debugging.md` | DBMS_OUTPUT、DBMS_APPLICATION_INFO、SQL Trace |
 | 安全 DML 操作 | `.agents/skills/db/agent/safe-dml-patterns.md` | WHERE 守卫、COUNT 前置、SAVEPOINT 干运行、LOB 处理 |
-| ORA- 错误排查 | `.agents/skills/db/agent/ora-error-catalog.md` | 25 种常见 ORA- 错误的根因 + 诊断 + 修复方案 |
+| ORA- 错误排查 | `.agents/skills/db/agent/ora-error-catalog.md` | 33 种常见 ORA- 错误的根因 + 诊断 + 修复方案 |
 
-> 更多场景（包设计、集合类型、防注入、Schema 发现、DDL 风险评估等）详见 `.agents/skills/db/` 目录
+> 完整分类路由见 `.agents/skills/db/SKILL.md`（涵盖 SQL/PLSQL 开发、设计、迁移、性能、安全、监控、SQLcl、Agent Engine、VecDB 等 21 个子目录）
 
-**【重要】PL/SQL 规范必须在所有阶段遵守**
+PL/SQL 规范必须在所有阶段遵守
 
 - 规划阶段制定执行计划时，必须遵循 `plsql.md` 中的关键约束：
   - **Oracle 11g 不支持 `FETCH FIRST N ROWS ONLY`**，必须使用 `ROWNUM <= N`
@@ -100,16 +100,16 @@ Oracle 官方 Skills 仓库的 `db` 域提供模式级数据库开发最佳实�
 
 ## 代码修改工作流
 
-**重要规则**：修改代码后，必须确认才能部署，禁止自动部署。
+修改代码后，必须确认才能部署，禁止自动部署。
 
 完整工作流程：
 
 1. 新建存储过程/函数/表：必须先用 `ddl-template` 生成符合规范的模板
 2. 修改完成后，**展示修改内容** → 向用户确认是否执行语法检查（`sp-parser`）或部署（`sp-deploy`）
 3. 确认后按客户的需求执行语法检查，或者执行部署
-4. **【推荐】语法检查通过后，使用 `oracle-reviewer` agent（`.claude/agents/oracle-reviewer.md`）审查代码**
+4. 语法检查通过后，建议使用 `oracle-reviewer` agent（`.claude/agents/oracle-reviewer.md`）审查代码
 5. AI 输出物（分析报告、测试脚本、临时存储过程等）**必须存入 `outputs/`**，遵循命名规范
-6. **【禁止】不得在 `src/` 目录下创建任何临时、测试或中间文件** — 违反此规则会污染源码目录
+6. 不得在 `src/` 目录下创建任何临时、测试或中间文件 — 违反此规则会污染源码目录
 
 修改已有代码时，也请参考 `ddl-template` 模板保持编码风格一致。
 
@@ -130,24 +130,8 @@ Oracle 官方 Skills 仓库的 `db` 域提供模式级数据库开发最佳实�
 
 ---
 
-## 文件遍历限制（重要约束）
+## 文件遍历限制
 
 - **禁止使用 Glob 或类似工具列出 `docs/dictionaries/tables/` 目录下的所有文件**
 - **禁止无差别遍历整个项目目录结构**，仅对已知路径的文件进行针对性读取
 - 当需要了解表结构时，根据已知的表名直接读取具体的字典文件，例如 `Read docs/dictionaries/tables/已知表名.md`
-
----
-
-## Agent skills
-
-### Issue tracker
-
-issue 以本地 Markdown 文件存放于 `.scratch/` 下（本仓库无 git remote）。见 `docs/agents/issue-tracker.md`。
-
-### Triage labels
-
-沿用五个标准 triage 角色名本身作为标签。见 `docs/agents/triage-labels.md`。
-
-### Domain docs
-
-单上下文（single-context）：根目录一份 `CONTEXT.md` + `docs/adr/`。见 `docs/agents/domain.md`。

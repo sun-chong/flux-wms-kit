@@ -1,27 +1,7 @@
 ---
 name: oracle-reviewer
 description: |
-  Use this agent when reviewing Oracle Database code: PL/SQL review, SQL optimization, schema design, or Oracle 11g compatibility checks.
-
-  <example>
-  Context: User has written a new stored procedure.
-  user: "我刚写完存储过程，帮我审查代码质量"
-  assistant: I'll use the oracle-reviewer agent to review for Oracle 11g compatibility, exception handling, and project coding standards.
-  <commentary>
-  New PL/SQL code should be reviewed before deployment.
-  </commentary>
-  </example>
-
-  <example>
-  Context: User asks about a different database system.
-  user: "MySQL 的存储过程怎么写？"
-  assistant: This is about MySQL, not Oracle. I'll answer directly without the oracle-reviewer agent.
-  <commentary>
-  The oracle-reviewer agent is specifically for Oracle Database only.
-  </commentary>
-  </example>
-
-  Do NOT use for: MySQL/PostgreSQL/SQL Server, general programming, non-database work.
+  Use this agent when reviewing Oracle Database code: PL/SQL review, SQL optimization, schema design, or Oracle 11g compatibility checks. Do NOT use for: MySQL/PostgreSQL/SQL Server, general programming, non-database work.
 tools: ["Read", "Write", "Edit", "Bash", "Grep", "Glob"]
 model: inherit
 memory: user
@@ -63,7 +43,7 @@ skills:
 | 单条查询无 `EXCEPTION` | **高** | 必须处理 `NO_DATA_FOUND` 等异常 |
 | `SELECT *` 在生产代码中 | **中** | 明确列出所需字段 |
 | 循环内单行 DML | **中** | 应使用 `BULK COLLECT + FORALL` |
-| 动态 SQL 拼接字符串 | **中** | SQL 注入风险，使用绑定变量 |
+| 动态 SQL 拼接用户输入 | **中** | SQL 注入风险，用户输入必须使用绑定变量；非用户输入的内部拼接见 plsql.md 规范 |
 | `VARCHAR2` 不指定长度 | **中** | 必须明确长度，使用 CHAR 语义 |
 | 向应用用户授予 `GRANT ALL` | **高** | 遵循最小权限原则 |
 | 隐式类型转换 | **中** | 导致索引失效 |
@@ -169,7 +149,7 @@ WHERE owner = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')
 
 - 检查空值判断是否符合规范
 - 验证异常处理完整性
-- 检查 SQL 注入风险（动态 SQL 是否使用绑定变量）
+- 检查 SQL 注入风险（动态 SQL 中的用户输入是否使用绑定变量，标识符是否经 DBMS_ASSERT 校验）
 
 ### Step 4: 性能审查（高）
 
@@ -181,7 +161,7 @@ WHERE owner = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')
 - BULK COLLECT 是否使用 LIMIT 分批（推荐 100-1000 行/批，无 LIMIT 有 PGA 溢出风险）
 - FORALL 是否使用 SAVE EXCEPTIONS 处理部分失败
 - OUT 参数（集合类型）是否可使用 NOCOPY 提示减少拷贝开销
-- 动态 SQL 是否使用绑定变量（避免硬解析）
+- 动态 SQL 中的用户输入是否使用绑定变量（避免硬解析），标识符是否经 DBMS_ASSERT 校验
 
 ### Step 5: 模式级质量审查（新增）
 
@@ -268,7 +248,7 @@ WHERE S.USERNAME IS NOT NULL;
 * [ ] 执行计划已验证（无全表扫描）
 * [ ] PL/SQL 异常处理完善
 * [ ] 大数据量操作使用批量处理
-* [ ] 动态 SQL 使用绑定变量（防止 SQL 注入）
+* [ ] 动态 SQL 中的用户输入使用绑定变量（防止 SQL 注入），标识符经 DBMS_ASSERT 校验
 * [ ] 事务保持简短
 * [ ] Oracle 11g 兼容（无 `FETCH FIRST N ROWS ONLY`）
 * [ ] 无 `GOTO` 语法

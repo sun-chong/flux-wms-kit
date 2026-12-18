@@ -1,7 +1,3 @@
----
-paths:
-  - "**/*.sql"
----
 # PL/SQL 开发规范
 
 ## PLJSON 库
@@ -70,7 +66,7 @@ paths:
 ### Oracle NULL 语义
 
 - Oracle 中空字符串 `''` 等同于 `NULL`（与其他数据库不同）
-- `NULL || 字符串` 结果为 `NULL`，拼接前必须用 `NVL` 处理
+- Oracle 字符串拼接中 `NULL` 视为空串：`'A' || NULL` 返回 `'A'`，`NULL || NULL` 才返回 `NULL`；需要按空值分支时用 `NVL` 处理
 - `LENGTH(NULL)` 返回 `NULL` 而非 `0`，数值比较时需 `NVL(LENGTH(...),0)`
 - 算术运算和字符串操作前必须用 `NVL(col, default)` 包裹
 
@@ -89,7 +85,7 @@ paths:
 
 - 本数据库版本是 Oracle Database 11g，不支持 `FETCH FIRST N ROWS ONLY`，必须使用 `ROWNUM <= N`
   ```sql
-  -- ❌ 错误（12c+ 语法）
+  -- ❌ 错误（ROWNUM 在排序前生效，会先截断再排序，结果不确定）
   SELECT * FROM DOC_ORDER_HEADER WHERE ROWNUM <= 10 ORDER BY ADDTIME DESC;
   -- ✅ 正确（11g 兼容，子查询先排序再取行）
   SELECT * FROM (
@@ -106,9 +102,9 @@ paths:
 - 确保在需要时正确的处理 `CLOB` 类型和 `VARCHAR2` 类型的转换
 - 子查询存在性检查必须使用 `EXISTS` / `NOT EXISTS`，禁止使用 `IN` / `NOT IN`（避免 NULL 导致的逻辑陷阱）
 - 使用 `LISTAGG` 时必须防范溢出（VARCHAR2 上限 4000 字节）：拼接前校验字符串总长度，或拆分为多次聚合
-- 动态 SQL 拼接时采用分段拼接法：
+- 动态 SQL 拼接仅用于非用户输入的固定片段或程序内部变量，用户输入的值必须使用绑定变量，标识符必须经 `DBMS_ASSERT` 校验（见「安全编码」）
   - 每行一个条件，使用 `' || '` 连接
-  - 固定值用 `''值''` 格式；变量用 `'''||变量名||'''` 格式
+  - 固定值用 `''值''` 格式；非用户输入的内部变量用 `'''||变量名||'''` 格式
 
 ## 异常处理
 
@@ -198,19 +194,24 @@ DECLARE
     TYPE t_data IS TABLE OF source_table%ROWTYPE;
     V_DATA t_data;
     V_BATCH_SIZE CONSTANT PLS_INTEGER := 500;
+    V_LAST_ID    source_table.id%TYPE;  -- 分页推进键：按实际表改为单调递增的主键列（本示例假设列名为 id）
 BEGIN
     LOOP
-        SELECT col1, col2, col3
+        SELECT *
         BULK COLLECT INTO V_DATA
         FROM source_table
         WHERE condition
+          AND (V_LAST_ID IS NULL OR id > V_LAST_ID)
+        ORDER BY id
         LIMIT V_BATCH_SIZE;
+
+        EXIT WHEN V_DATA.COUNT = 0;
 
         FORALL i IN 1..V_DATA.COUNT
             INSERT INTO target_table (col1, col2, col3)
             VALUES (V_DATA(i).col1, V_DATA(i).col2, V_DATA(i).col3);
 
-        EXIT WHEN V_DATA.COUNT < V_BATCH_SIZE;
+        V_LAST_ID := V_DATA(V_DATA.COUNT).id;
     END LOOP;
 END;
 ```
